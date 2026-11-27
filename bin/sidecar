@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Manage the sidecar dev container. Run `bin/sidecar help`.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+
+die() { echo "sidecar: $*" >&2; exit 1; }
+compose() { docker compose --project-directory "$ROOT" -f "$ROOT/docker-compose.yml" "$@"; }
+# Escape for the replacement side of sed s|..|..|
+esc() { printf '%s' "$1" | sed 's/[&|\\]/\\&/g'; }
+
+ensure_env() {
+  [ -f "$ROOT/.env" ] && return
+  cp "$ROOT/.env.example" "$ROOT/.env"
+  echo "created .env from .env.example (change the passwords)"
+}
+
+ensure_keys() {
+  mkdir -p "$ROOT/.ssh-keys"
+  ls "$ROOT/.ssh-keys"/*.pub >/dev/null 2>&1 && return
+  cp "$HOME"/.ssh/*.pub "$ROOT/.ssh-keys/" 2>/dev/null ||
+    echo "no ~/.ssh/*.pub found: SSH into the sidecar is disabled until you add a key to .ssh-keys/"
+}
+
+# Absolute host path mounted at /development (same resolution compose uses).
+workspace_dir() {
+  local ws="${WORKSPACE_DIR:-}"
+  if [ -z "$ws" ] && [ -f "$ROOT/.env" ]; then
+    ws="$(sed -n 's/^WORKSPACE_DIR=//p' "$ROOT/.env" | tail -n1)"
+    ws="${ws%\"}"; ws="${ws#\"}"
+  fi
+  ws="${ws:-..}"
+  ws="${ws/#\~/$HOME}"
+  case "$ws" in /*) ;; *) ws="$ROOT/$ws" ;; esac
+  (cd "$ws" 2>/dev/null && pwd -P) || die "WORKSPACE_DIR does not exist: $ws"
+}
+
+cmd_init() {
+  [ $# -eq 1 ] || die "usage: sidecar init <project-dir>"
+  local proj ws rel tpl="$ROOT/templates/project"
+  proj="$(cd "$1" 2>/dev/null && pwd -P)" || die "no such directory: $1"
+  ensure_env
+  ws="$(workspace_dir)"
+  case "$proj" in
+    "$ws") rel="" ;;
+    "$ws"/*) rel="${proj#"$ws"}" ;;
+    *) die "$proj is outside WORKSPACE_DIR ($ws), so the container can't see it" ;;
+  esac
+
+  (cd "$tpl" && find . -type f) | sort | while read -r f; do
+    f="${f#./}"
+    if [ -e "$proj/$f" ]; then echo "skip    $f (exists)"; continue; fi
+    mkdir -p "$(dirname "$proj/$f")"
+    sed -e "s|__SIDECAR_COMPOSE__|$(esc "$ROOT/docker-compose.yml")|g" \
+        -e "s|__WORKSPACE_FOLDER__|$(esc "/development$rel")|g" \
+        "$tpl/$f" > "$proj/$f"
+    echo "create  $f"
+  done
+  echo "Open $proj in Zed and choose 'Open in Container', or connect via SSH (bin/sidecar zed-ssh)."
+}
+
+cmd_zed_ssh() {
+  cat <<'EOF'
+Add to ~/.config/zed/settings.json, then use "Project: Open Remote" in Zed:
+
+  "ssh_connections": [
+    {
+      "host": "127.0.0.1",
+      "port": 2222,
+      "username": "root",
+      "projects": [{ "paths": ["/development"] }]
+    }
+  ]
+EOF
+}
+
+usage() {
+  cat <<'EOF'
+usage: bin/sidecar <command>
+
+  up             build and start the sidecar only
+  up all         build and start the sidecar plus Postgres, MySQL, Redis, Kafka, and Kafbat UI
+  down           stop everything
+  shell          open a fish shell in the sidecar
+  ssh [args]     ssh into the sidecar (127.0.0.1:2222)
+  init <dir>     add .zed/ (gopls, tasks, Delve) and .devcontainer/ to a project
+  zed-ssh        print the Zed ssh_connections snippet
+EOF
+}
+
+case "${1:-help}" in
+  up)
+    ensure_env; ensure_keys
+    if [ "${2:-}" = all ]; then compose up -d --build; else compose up -d --build sidecar; fi ;;
+  down) compose down ;;
+  shell) compose exec sidecar fish ;;
+  ssh) shift; exec ssh -p 2222 -o StrictHostKeyChecking=accept-new root@127.0.0.1 "$@" ;;
+  init) shift; cmd_init "$@" ;;
+  zed-ssh) cmd_zed_ssh ;;
+  help|-h|--help) usage ;;
+  *) usage; exit 1 ;;
+esac

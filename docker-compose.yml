@@ -1,3 +1,6 @@
+# Fixed project name so `docker compose` and devcontainer tooling (Zed, VS Code) share the same containers.
+name: sidecar
+
 include:
   - docker-compose.db.yml
   - docker-compose.bus.yml
@@ -8,22 +11,26 @@ services:
       context: dockerfiles/sidecar
       dockerfile: Dockerfile
       args:
-        - GOLANG_VERSION=1.26.1
+        - GOLANG_VERSION=1.27.4
     tty: true
     image: sidecar:latest
     container_name: sidecar
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - golang_deps:/root/go
-      - ../:/development
+      - ssh_host_keys:/var/lib/sidecar-ssh
+      - ./.ssh-keys:/run/sidecar/keys:ro
+      - ${WORKSPACE_DIR:-..}:/code
     working_dir: /development
     networks:
       - default
     ports:
       - "8080:8080"
+      - "127.0.0.1:2222:22"
 
 networks:
   default:
 
 volumes:
   golang_deps:
+  ssh_host_keys:

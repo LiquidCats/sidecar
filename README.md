@@ -1,97 +1,91 @@
-# Docker Development Environment
+# sidecar
 
-A lightweight and fast Docker-based development environment to help you start working on projects quickly.
+A dev container you can start on any new machine with one command. It comes with Go, Node.js, and Rust toolchains, and with Zed configs for Go development inside the container.
 
-## Overview
+## Quickstart
 
-This project provides a pre-configured Docker development environment that allows developers to spin up a consistent, isolated workspace without the hassle of manual setup. Perfect for quickly prototyping, testing, or starting new projects with minimal configuration.
-
-## Features
-
-- 🚀 **Quick Setup** - Get your development environment running in minutes
-- 🐳 **Docker-based** - Consistent environment across different machines
-- 🔧 **Easy to Customize** - Modify the configuration to suit your project needs
-- 📦 **Isolated Environment** - Keep your host system clean and organized
-
-## Services
-
-- **Sidecar**: Development container with Go, PHP, Rust tooling
-- **PostgreSQL**: 18.0-alpine on port 5432
-- **MySQL**: 8.0.43 on port 3306
-- **Redis**: 8.2.2 with LRU cache on port 6379
-- **Kafka**: 4.1.0 KRaft mode on port 9094
-- **Kafbat UI**: Kafka management interface on port 8088
-
-## Prerequisites
-
-- [Docker](https://docs.docker.com/get-docker/) installed on your machine
-- [Docker Compose](https://docs.docker.com/compose/install/) (usually included with Docker Desktop)
-
-## Getting Started
-
-1. **Clone the repository**
-```shell script
-git clone <your-repository-url>
-   cd <project-directory>
+```shell
+git clone <repo-url> ~/Code/sidecar
+cd ~/Code/sidecar
+bin/sidecar up          # sidecar only
+bin/sidecar up all      # sidecar + databases + Kafka
+bin/sidecar shell       # fish shell inside
 ```
 
+On first run, `up` does two things:
+- It creates `.env` from `.env.example`. Change the passwords in it.
+- It copies `~/.ssh/*.pub` into `.ssh-keys/` (gitignored) so you can log in over SSH.
 
-2. **Start the development environment**
-```shell script
-docker-compose up -d
+The parent directory of this repo (`WORKSPACE_DIR`, default `..`) is mounted at `/development`. Clone the repo next to your projects, or set `WORKSPACE_DIR` in `.env`.
+
+## Zed + Go
+
+### 1. Add the configs to a project
+
+```shell
+bin/sidecar init ~/Code/my-go-service
 ```
 
+This adds the following files. Existing files are never overwritten.
 
-3. **Access your environment**
-```shell script
-docker-compose exec <service-name> bash
+| File | What it does |
+|------|--------------|
+| `.zed/settings.json` | gopls: gofumpt, staticcheck, inlay hints, code lenses, extra analyses. Also format and organize imports on save. |
+| `.zed/tasks.json` | `go run`, `go test` (all, race, test at cursor), `golangci-lint`, `go mod tidy`, `go generate` |
+| `.zed/debug.json` | Delve configs: debug the main package, debug the test at cursor (`F4`) |
+| `.devcontainer/devcontainer.json` | Points at this repo's compose file, with the workspace folder set to `/development/<project>` |
+
+The project must be inside `WORKSPACE_DIR`.
+
+### 2a. Connect with a Dev Container
+
+Open the project in Zed and choose **Open in Container** (or use **Project: Open Remote → Dev Container**). This starts only the `sidecar` service. Start the other services with `bin/sidecar up all`.
+
+> Zed's Dev Container support is still marked "in development". If it fails, use SSH.
+
+### 2b. Connect with SSH (fallback that always works)
+
+```shell
+bin/sidecar up
+bin/sidecar zed-ssh     # prints the snippet for ~/.config/zed/settings.json
 ```
 
+Then use **Project: Open Remote → 127.0.0.1:2222** and open `/development/<project>`. SSH accepts keys only, and it listens on localhost only. The host key is stored in a volume, so rebuilding the image doesn't trigger known_hosts warnings.
 
-4. **Stop the environment**
-```shell script
-docker-compose down
+The same `devcontainer.json` also works with VS Code and JetBrains.
+
+## What's inside
+
+- **Go** 1.27 with `gopls`, `dlv`, `gofumpt`, `goimports`, and `golangci-lint`. The tools are in `/usr/local/bin`. The module cache is kept in the `golang_deps` volume.
+- **Node.js** LTS (24) with npm
+- **Rust** (rustup) with `rustfmt`, `clippy`, and `rust-analyzer`
+- **Docker CLI** with buildx and compose, using the host's socket
+- fish + Oh My Fish, neovim, lazygit, eza, bat, zoxide, fzf, ripgrep, jq, htop
+
+The image is multi-arch (amd64/arm64). Versions are set with build args in `docker-compose.yml` and `dockerfiles/sidecar/Dockerfile`.
+
+## Services (`bin/sidecar up all`)
+
+| Service | Port |
+|---------|------|
+| sidecar | 8080 (app), 127.0.0.1:2222 (SSH) |
+| PostgreSQL 18 | 5432 |
+| MySQL 9 | 127.0.0.1:3306 |
+| Redis 8 | 127.0.0.1:6379 |
+| Kafka 4 (KRaft) | 127.0.0.1:9094 (inside the container network: `kafka:9092`) |
+| Kafbat UI | 127.0.0.1:8088 |
+
+Inside the sidecar, reach services by name: `postgres`, `mysql`, `redis`, `kafka`.
+
+## Commands
+
+```
+bin/sidecar up | up all | down | shell | ssh | init <dir> | zed-ssh
+bash tests/init_test.sh   # self-check for init
 ```
 
-
-## Configuration
-
-Customize the environment by editing the `docker-compose.yml` and `Dockerfile` to add:
-- Additional services (databases, caching, etc.)
-- Development tools and dependencies
-- Volume mappings for your project files
-- Environment variables
-
-## Usage
-
-Once the environment is running, you can:
-- Mount your project files into the container
-- Install and test dependencies in isolation
-- Run your application without affecting your host system
-- Share the same setup with your team
-
-## Stopping and Cleaning Up
-
-To stop all services:
-```shell script
-docker-compose down
-```
-
-
-To remove all containers, networks, and volumes:
-```shell script
-docker-compose down -v
-```
-
-
-## Contributing
-
-Feel free to submit issues or pull requests to improve this development environment.
+Remove everything, including volumes: `docker compose down -v`.
 
 ## License
 
-[MIT License](LICENSE)
-
----
-
-**Happy Coding!** 🎉
+[MIT](LICENSE)

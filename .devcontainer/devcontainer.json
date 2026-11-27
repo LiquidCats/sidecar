@@ -1,0 +1,9 @@
+{
+  "name": "sidecar",
+  "dockerComposeFile": "../docker-compose.yml",
+  "service": "sidecar",
+  "runServices": ["sidecar"],
+  "workspaceFolder": "/development",
+  "shutdownAction": "none",
+  "remoteUser": "root"
+}

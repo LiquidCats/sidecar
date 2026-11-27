@@ -34,3 +34,7 @@ Homestead.yaml
 Homestead.json
 /.vagrant
 .phpunit.result.cache
+.DS_Store
+
+# sidecar: SSH public keys copied by bin/sidecar up
+.ssh-keys/

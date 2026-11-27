@@ -7,18 +7,19 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       POSTGRES_DB: ${POSTGRES_DB:-appdb}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    shm_size: 128mb
     ports:
-      - "127.0.0.1:5432:5432"
+      - "5432:5432"
     networks:
       - default
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}" ]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
       interval: 10s
       timeout: 5s
       retries: 5
-    security_opt:
-      - no-new-privileges:true
-    read_only: true
+    #security_opt:
+    #  - no-new-privileges:true
+    #read_only: true
 
   mysql:
     image: mysql:9.7.0
@@ -43,7 +44,17 @@ services:
       --require-secure-transport=OFF
       --max-connections=200
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      test:
+        [
+          "CMD",
+          "mysqladmin",
+          "ping",
+          "-h",
+          "localhost",
+          "-u",
+          "root",
+          "-p${MYSQL_ROOT_PASSWORD}",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -91,14 +102,5 @@ services:
 
 volumes:
   postgres_data:
-    driver: local
-    driver_opts:
-      size: 5G
   mysql_data:
-    driver: local
-    driver_opts:
-      size: 5G
   redis_data:
-    driver: local
-    driver_opts:
-      size: 5G

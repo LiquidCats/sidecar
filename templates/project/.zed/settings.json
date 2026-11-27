@@ -1,0 +1,46 @@
+{
+  "code_lens": "on",
+  "inlay_hints": { "enabled": true },
+  "languages": {
+    "Go": {
+      "hard_tabs": true,
+      "tab_size": 4,
+      "format_on_save": "on",
+      "formatter": [
+        { "code_action": "source.organizeImports" },
+        { "language_server": { "name": "gopls" } }
+      ]
+    }
+  },
+  "lsp": {
+    "gopls": {
+      "initialization_options": {
+        "gofumpt": true,
+        "staticcheck": true,
+        "usePlaceholders": true,
+        "completeUnimported": true,
+        "codelenses": {
+          "test": true,
+          "generate": true,
+          "tidy": true,
+          "upgrade_dependency": true
+        },
+        "hints": {
+          "assignVariableTypes": true,
+          "compositeLiteralFields": true,
+          "compositeLiteralTypes": true,
+          "constantValues": true,
+          "functionTypeParameters": true,
+          "parameterNames": true,
+          "rangeVariableTypes": true
+        },
+        "analyses": {
+          "nilness": true,
+          "shadow": true,
+          "unusedparams": true,
+          "unusedwrite": true
+        }
+      }
+    }
+  }
+}
