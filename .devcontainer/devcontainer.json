@@ -3,7 +3,7 @@
   "dockerComposeFile": "../docker-compose.yml",
   "service": "sidecar",
   "runServices": ["sidecar"],
-  "workspaceFolder": "/development",
+  "workspaceFolder": "/code",
   "shutdownAction": "none",
-  "remoteUser": "root"
+  "remoteUser": "root",
 }
